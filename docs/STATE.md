@@ -17,11 +17,12 @@
 ## 일 나누기 (사용자 지시 2026-12-31 00:17: 제미나이를 최대한 써서 Claude 토큰을 아낄 것)
 - 그림, 대본 초고, 퍼즐 구현, 검사 코드는 `docs/tickets/`로 agy에 맡긴다. Claude는 지시, 통합, 최종 검수만
 - 07:22 뒤 순서: T1·T3·T4 동시 → T2·T5·T6 → T7. 결과는 요약(`docs/tickets/out/`)과 검사 결과만 읽는다
-- 맥 작업 폴더 `~/claude/samsigyeong/repo` (없으면 gh로 복제)
+- 맥 작업 폴더 `~/claude/samsigyeong/repo` (git은 Xcode 약관 미동의로 멈춤. 동의는 사용자가 해야 함. 그동안 gh 압축본 사용)
 
 ## 새 게임
 - 핵심 규칙은 `src/core/field.ts`. 한 번 닦으면 지금, 또 닦으면 옛날, 더 닦으면 앞날
 - 검사: `npm test`, `npm run build`, `python3 qa/play_ch01a.py`
+- 공개 주소 실측(맥 크롬, M5, 390×844): 60fps, 처음 1초만 38fps. 아이폰 미확인
 - 임시 그림: gate_2026은 엔딩 그림을 빌려 씀. T2가 끝나면 교체
 
 ## 할 일
