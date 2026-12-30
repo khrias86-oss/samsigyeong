@@ -9,15 +9,29 @@ float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i
 float fbm(vec2 p){ return n(p)*.55+n(p*2.1+3.)*.3+n(p*4.3+7.)*.15; }
 float D(vec2 u){ return texture(dep,u).r*3.; }
 vec3 art(sampler2D t,vec2 u,float k){ return texture(t,u+tilt*k*(u.y-.35)).rgb; }
+vec2 rot(vec2 p,float a){ float c=cos(a),z=sin(a); return vec2(c*p.x-z*p.y,z*p.x+c*p.y); }
+/* 떠다니는 조각: 칸마다 하나씩, 아래(또는 위)로 흐른다 */
+float bits(vec2 q,float sc,float fall,float sway,vec2 sz){ q*=sc; q.y-=time*fall; float col=floor(q.x); q.y+=h(vec2(col,3.))*9.; vec2 id=vec2(col,floor(q.y)); vec2 f=fract(q)-.5; float r=h(id); if(r>.45) return 0.;
+  f+=vec2(sin(time*(1.+r)+r*40.)*sway,(r-.22)*.8); f=rot(f,time*(r-.2)*3.+r*9.); return smoothstep(1.,.55,length(f/sz)); }
+/* 시대마다 그림이 스스로 움직인다. time이 0이면(움직임 줄이기) 모두 멈춘다 */
+vec2 mv1(vec2 u){ float sky=smoothstep(.52,.36,u.y), g=n(u*vec2(3.2,5.)+4.)*6.283; vec2 k=vec2(sin(time*1.25+g+u.y*9.),cos(time*.9+g))*vec2(.010,.0055)*sky*min(1.,time);
+  float crowd=smoothstep(.62,.66,u.y)*smoothstep(.84,.80,u.y); k.y+=abs(sin(time*3.4+floor(u.x*26.)*1.9))*.0028*crowd*min(1.,time); return u+k; }
+vec2 mv2(vec2 u){ vec2 r=vec2(.278,.094), p=(u-vec2(.5,.773))/r; if(dot(p,p)<1.) u=vec2(.5,.773)+rot(p,time*.16)*r; return u; }
+vec2 mv3(vec2 u){ vec2 p=(u-vec2(.6,-.02))/vec2(1.,.5625); float l=length(p); float a=sin(time*.35)*.16*smoothstep(.42,.05,l); u=vec2(.6,-.02)+rot(p,a)*vec2(1.,.5625); float gl=smoothstep(.70,.95,u.x)*smoothstep(.62,.4,u.y); u.x+=sin(time*.8+u.y*14.)*.0022*gl; return u; }
 float lum(vec3 c){ return dot(c,vec3(.3,.59,.11)); }
 void main(){
   float ar=res.x/res.y, ia=.5625; vec2 u=vec2(s.x,1.-s.y);
   if(ar<ia) u.x=(u.x-.5)*ar/ia+.5; else u.y=(u.y-.5)*ia/ar+.5;
   vec2 q=vec2(u.x,u.y/ia);
-  float w1=fbm(q*9.), w2=fbm(q*26.+9.);
+  float w1=fbm(q*9.+vec2(time*.05,time*.03)), w2=fbm(q*26.+9.);
   float d=D(u+(vec2(w1,fbm(q*9.+20.))-.5)*.045)+(w2-.5)*.34;
   d=mix(d,floor(u.x*3.+(w1-.5)*.12)+1.,wow);
-  vec3 c1=art(a1,u,.010), c2=art(a2,u,.014), c3=art(a3,u,.018);
+  vec2 v1=mv1(u),v2=mv2(u),v3=mv3(u); float live=min(1.,time);
+  vec3 c1=art(a1,v1,.010), c2=art(a2,v2,.014), c3=art(a3,v3,.018);
+  c1=mix(c1,vec3(1.,.80,.82),bits(q+vec2(time*.03,0),7.,-.55,.28,vec2(.10,.06))*.9*live);
+  float st=smoothstep(.34,.62,lum(c2))*smoothstep(.40,.30,u.y); c2+=vec3(1.,.85,.5)*st*pow(.5+.5*sin(time*2.2+n(q*24.)*40.),3.)*.75*live;
+  float sh=fract(time*.11); vec2 sp=q-vec2(.05+sh*2.6,.10+sh*.9); sp=rot(sp,-.33); c2+=vec3(1.,.92,.7)*smoothstep(.003,.0,abs(sp.y))*smoothstep(-.20,.0,sp.x)*step(sp.x,0.)*step(sh,.45)*smoothstep(.62,.45,u.y)*live;
+  c3+=vec3(.55,.95,.85)*bits(q+vec2(sin(time*.2)*.1,0),6.,.35,.3,vec2(.05,.10))*.75*live; c3+=vec3(1.,.9,.65)*.13*live*smoothstep(.55,.0,u.y)*(.5+.5*sin(time*.6+u.x*11.-u.y*4.));
   float e=.0016; float g=abs(lum(texture(a1,u+vec2(e,0)).rgb)-lum(texture(a1,u-vec2(e,0)).rgb))+abs(lum(texture(a1,u+vec2(0,e*.56)).rgb)-lum(texture(a1,u-vec2(0,e*.56)).rgb));
   float grain=h(q*900.);
   vec3 paper=vec3(.972,.958,.93)-(w2-.5)*.035-(grain-.5)*.025;
@@ -25,7 +39,7 @@ void main(){
   vec3 fog=mix(paper,vec3(.36,.37,.42),clamp(g*1.7,0.,.42)*breathe);
   float t1=smoothstep(.42,.60,d), t2=smoothstep(1.42,1.58,d), t3=smoothstep(2.42,2.58,d);
   float disp=(1.-abs(clamp((d-2.45)/.35,-1.,1.)));
-  if(disp>0.) c3=vec3(art(a3,u+vec2(.012*disp,0),.018).r,c3.g,art(a3,u-vec2(.012*disp,0),.018).b);
+  if(disp>0.) c3=vec3(art(a3,v3+vec2(.012*disp,0),.018).r,c3.g,art(a3,v3-vec2(.012*disp,0),.018).b);
   vec3 c=mix(fog,c1,t1);
   c*=1.-.38*smoothstep(.16,.0,abs(d-.60))*t1;
   c=mix(c,c2,t2);

@@ -1,7 +1,7 @@
 """시제품을 실제 손동작으로 끝까지 한다. dist를 /next/ 경로로 띄워 배포 환경과 같게 한다."""
 import asyncio,functools,http.server,threading,json,sys,os,gzip,glob
 from playwright.async_api import async_playwright
-R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));OUT=sys.argv[1] if len(sys.argv)>1 else '/tmp/play'
+R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));ROUTE=sys.argv[1] if len(sys.argv)>1 else 'burn';OUT='/tmp/play_'+ROUTE
 os.makedirs(OUT,exist_ok=True);os.makedirs('/tmp/site',exist_ok=True)
 if not os.path.islink('/tmp/site/next'):os.symlink(R+'/dist','/tmp/site/next')
 class Hd(http.server.SimpleHTTPRequestHandler):
@@ -50,7 +50,29 @@ async def main():
                 if not await g.query_selector('.ring'):break
             await g.wait_for_timeout(900);await shot(f'target{e}')
         await g.wait_for_timeout(700);await shot('wow_silence');await g.wait_for_timeout(1700);await shot('wow');log['wow_ms']=round(await g.evaluate('performance.now()')-t0)
-        await say();await g.wait_for_selector('.end',timeout=6000);await shot('end');log['end']=True
+        await say();await g.wait_for_selector('.watch');await shot('guard')
+        L=[(.31,.2),(.69,.3),(.32,.56),(.67,.69)];pick=L if ROUTE=='burn' else [] if ROUTE=='idle' else L[1:3];k=0;mid=False
+        while await g.query_selector('.watch'):
+            st=await g.evaluate('__state()')
+            if ROUTE=='burn' and st['light']<=1 and not st['burned']:
+                await shot('empty');await g.click('.watch');await g.wait_for_selector('.burn');await shot('sheet');await g.click('.burn>button:nth-of-type(2)');await g.click('.yes');await g.wait_for_timeout(1000);await shot('burning');await g.wait_for_selector('.burn',state='detached')
+            if not pick: await g.wait_for_timeout(500);continue
+            m=await g.evaluate('(L)=>L.map(([x,y])=>{const f=__field;return f.match({x,y,r:.09,era:2})})',[list(q) for q in pick]);q=m.index(min(m))
+            if m[q]>.97: await g.wait_for_timeout(60);continue
+            cx,cy=px(*pick[q]);await stroke([(cx-40,cy-34),(cx+40,cy-12),(cx-40,cy+12),(cx+40,cy+34)],3);k+=1
+            if k==8:await shot('mid')
+            if k%6==0:log.setdefault('trace',[]).append([round(st['light']),[round(z,2) for z in m]])
+        log['drawings']=(await g.evaluate('__state()'))['drawings'];log['burned']=(await g.evaluate('__state()'))['burned']
+        async def upto(sel):
+            tx=[]
+            for _ in range(30):
+                await g.wait_for_timeout(420)
+                if await g.query_selector(sel):return tx
+                e=await g.query_selector('.say span')
+                if e:tx.append((await e.inner_text()).replace('\n',' '));await g.click('.say')
+        log['lines']=await upto('.plaque');await g.wait_for_timeout(700);await shot('plaque');await g.click('.plaque')
+        log['lines']+=await upto('.choice');await shot('choice');await g.click('.choice button:nth-of-type(%d)'%(1 if ROUTE=='burn' else 2))
+        log['lines']+=await upto('.end');await g.wait_for_timeout(300);await shot('end');log['end']=True;log['total_s']=round((await g.evaluate('performance.now()')-t0)/1000)
         log['fps_software']=await g.evaluate('window.__fps');log['errors']=er;log['bad']=[x for x in net if x[0]>=400]
         await c.close();await b.close()
     def gz(fs):return sum(len(gzip.compress(open(f,'rb').read())) for f in fs)
