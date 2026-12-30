@@ -343,6 +343,12 @@
         history: []
       };
 
+      // 되돌리기 기록 안에 기록 전체를 다시 넣어 클릭마다 2배로 커지던 것을 고침 (22번째 클릭 근처에서 멈춤)
+      function pushHistory() {
+        const { history, ...rest } = state;
+        history.push(JSON.parse(JSON.stringify(rest)));
+      }
+
       function applyEffects(eff) {
         if (!eff) return;
         state.memoryClarity = Math.max(0, Math.min(100, state.memoryClarity + (eff.memoryClarityDelta || 0)));
@@ -436,7 +442,7 @@
         stage.querySelectorAll('button[data-cidx]').forEach(btn => {
           btn.addEventListener('click', () => {
             const choice = sc.choices[Number(btn.dataset.cidx)];
-            state.history.push(JSON.parse(JSON.stringify(state)));
+            pushHistory();
             applyEffects(choice.effects);
             state.sceneId = choice.nextSceneId;
             if (navigator.vibrate) navigator.vibrate(10);
@@ -450,7 +456,7 @@
         if (adv) {
           adv.addEventListener('click', () => {
             const nextCh = data.chapters[sc.chapterIndex + 1];
-            state.history.push(JSON.parse(JSON.stringify(state)));
+            pushHistory();
             state.sceneId = nextCh.startSceneId;
             playEraMotif((sceneMap.get(state.sceneId) || sc).era);
             render();
@@ -473,7 +479,7 @@
 
       chList.querySelectorAll('button[data-start]').forEach(b => {
         b.addEventListener('click', () => {
-          state.history.push(JSON.parse(JSON.stringify(state)));
+          pushHistory();
           state.sceneId = b.dataset.start;
           drawer.classList.remove('open');
           render();
@@ -484,10 +490,10 @@
       document.getElementById('btn-next-ch').onclick = () => drawer.classList.add('open');
       document.getElementById('drawer-close').onclick = () => drawer.classList.remove('open');
       document.getElementById('btn-prev').onclick = () => {
-        if (state.history.length > 0) { state = state.history.pop(); render(); }
+        if (state.history.length > 0) { const h = state.history; const prev = h.pop(); state = { ...prev, history: h }; render(); }
       };
       document.getElementById('btn-photo').onclick = () => {
-        state.history.push(JSON.parse(JSON.stringify(state)));
+        pushHistory();
         state.sceneId = 'ch10_end_7_true_photobooth';
         render();
       };
